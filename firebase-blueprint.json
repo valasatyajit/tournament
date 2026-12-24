@@ -1,0 +1,131 @@
+{
+  "entities": {
+    "SquadRegistration": {
+      "title": "SquadRegistration",
+      "description": "BGMI squad tournament registration storing registration ID, user name, mobile number, squad roster, Firebase Storage path, and payment screenshot URL.",
+      "type": "object",
+      "properties": {
+        "registrationId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique registration document identifier."
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Primary registrant / leader full name."
+        },
+        "mobileNumber": {
+          "type": "string",
+          "pattern": "^[6-9][0-9]{9}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Primary 10-digit WhatsApp mobile number."
+        },
+        "squadName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "Name of the registering BGMI squad."
+        },
+        "player1Name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Player 1 (IGL / team leader) name."
+        },
+        "player1Number": {
+          "type": "string",
+          "pattern": "^[6-9][0-9]{9}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Player 1 / IGL 10-digit WhatsApp number."
+        },
+        "player2Name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Player 2 name."
+        },
+        "player2Number": {
+          "type": "string",
+          "pattern": "^[6-9][0-9]{9}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Player 2 10-digit WhatsApp number."
+        },
+        "player3Name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Player 3 name."
+        },
+        "player4Name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Player 4 name."
+        },
+        "substituteName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Optional substitute player name."
+        },
+        "screenshotUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 2048,
+          "description": "Firebase Storage URL of the uploaded payment screenshot."
+        },
+        "storagePath": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 300,
+          "description": "Firebase Storage object path where the payment screenshot is stored."
+        },
+        "entryFee": {
+          "type": "number",
+          "description": "Fixed squad entry fee (1200)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "verified", "rejected"],
+          "description": "Registration review status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the registration was submitted."
+        }
+      },
+      "required": [
+        "registrationId",
+        "userName",
+        "mobileNumber",
+        "squadName",
+        "player1Name",
+        "player1Number",
+        "player2Name",
+        "player2Number",
+        "player3Name",
+        "player4Name",
+        "substituteName",
+        "entryFee",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/registrations/{registrationId}": {
+      "schema": {
+        "$ref": "#/entities/SquadRegistration"
+      },
+      "description": "Stores squad registration metadata and optional screenshot references."
+    }
+  }
+}

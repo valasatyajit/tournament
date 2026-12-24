@@ -1,0 +1,247 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'satyajitvala177@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPhone(val) {
+      return val is string && val.size() == 10 && val.matches('^[6-9][0-9]{9}$');
+    }
+
+    function isValidName(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isValidStoragePath(val, regId) {
+      return val is string &&
+        val.size() >= 10 &&
+        val.size() <= 300 &&
+        val.matches('^payment-screenshots/' + regId + '/[a-zA-Z0-9._\\-]+\\.(jpg|jpeg|png|webp)$');
+    }
+
+    function isValidScreenshotUrl(val) {
+      return val is string &&
+        val.size() >= 20 &&
+        val.size() <= 2048 &&
+        val.matches('^https://firebasestorage\\.googleapis\\.com/.*$');
+    }
+
+    function isValidPaymentPhotoLegacy(val) {
+      return val is string &&
+        val.size() >= 20 &&
+        val.size() <= 350000 &&
+        val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$');
+    }
+
+    function isValidDirectRegistration(data, regId) {
+      return data.keys().hasAll([
+          'registrationId',
+          'userName',
+          'mobileNumber',
+          'squadName',
+          'player1Name',
+          'player1Number',
+          'player2Name',
+          'player2Number',
+          'player3Name',
+          'player4Name',
+          'substituteName',
+          'entryFee',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'registrationId',
+          'userName',
+          'mobileNumber',
+          'squadName',
+          'player1Name',
+          'player1Number',
+          'player2Name',
+          'player2Number',
+          'player3Name',
+          'player4Name',
+          'substituteName',
+          'entryFee',
+          'status',
+          'createdAt'
+        ]) &&
+        data.registrationId == regId &&
+        isValidName(data.userName, 60) &&
+        isValidPhone(data.mobileNumber) &&
+        isValidName(data.squadName, 48) &&
+        isValidName(data.player1Name, 60) &&
+        isValidPhone(data.player1Number) &&
+        isValidName(data.player2Name, 60) &&
+        isValidPhone(data.player2Number) &&
+        isValidName(data.player3Name, 60) &&
+        isValidName(data.player4Name, 60) &&
+        data.substituteName is string &&
+        data.substituteName.size() <= 60 &&
+        data.entryFee == 1200 &&
+        data.status in ['submitted', 'verified', 'rejected'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRegistration(data, regId) {
+      return data.keys().hasAll([
+          'registrationId',
+          'userName',
+          'mobileNumber',
+          'squadName',
+          'player1Name',
+          'player1Number',
+          'player2Name',
+          'player2Number',
+          'player3Name',
+          'player4Name',
+          'substituteName',
+          'screenshotUrl',
+          'storagePath',
+          'entryFee',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'registrationId',
+          'userName',
+          'mobileNumber',
+          'squadName',
+          'player1Name',
+          'player1Number',
+          'player2Name',
+          'player2Number',
+          'player3Name',
+          'player4Name',
+          'substituteName',
+          'screenshotUrl',
+          'storagePath',
+          'entryFee',
+          'status',
+          'createdAt'
+        ]) &&
+        data.registrationId == regId &&
+        isValidName(data.userName, 60) &&
+        isValidPhone(data.mobileNumber) &&
+        isValidName(data.squadName, 48) &&
+        isValidName(data.player1Name, 60) &&
+        isValidPhone(data.player1Number) &&
+        isValidName(data.player2Name, 60) &&
+        isValidPhone(data.player2Number) &&
+        isValidName(data.player3Name, 60) &&
+        isValidName(data.player4Name, 60) &&
+        data.substituteName is string &&
+        data.substituteName.size() <= 60 &&
+        isValidScreenshotUrl(data.screenshotUrl) &&
+        isValidStoragePath(data.storagePath, regId) &&
+        data.entryFee == 1200 &&
+        data.status in ['submitted', 'verified', 'rejected'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLegacyRegistration(data) {
+      return data.keys().hasAll([
+          'squadName',
+          'player1Name',
+          'player1Number',
+          'player2Name',
+          'player2Number',
+          'player3Name',
+          'player4Name',
+          'substituteName',
+          'paymentPhoto',
+          'entryFee',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'squadName',
+          'player1Name',
+          'player1Number',
+          'player2Name',
+          'player2Number',
+          'player3Name',
+          'player4Name',
+          'substituteName',
+          'paymentPhoto',
+          'entryFee',
+          'status',
+          'createdAt'
+        ]) &&
+        isValidName(data.squadName, 48) &&
+        isValidName(data.player1Name, 60) &&
+        isValidPhone(data.player1Number) &&
+        isValidName(data.player2Name, 60) &&
+        isValidPhone(data.player2Number) &&
+        isValidName(data.player3Name, 60) &&
+        isValidName(data.player4Name, 60) &&
+        data.substituteName is string &&
+        data.substituteName.size() <= 60 &&
+        isValidPaymentPhotoLegacy(data.paymentPhoto) &&
+        data.entryFee == 1200 &&
+        data.status in ['submitted', 'verified', 'rejected'] &&
+        data.createdAt is timestamp;
+    }
+
+    match /registrations/{registrationId} {
+      // Only verified admin can read or list registrations and screenshot references
+      allow get: if isValidId(registrationId) && isAdmin();
+      allow list: if isAdmin();
+
+      // Registration submission: strict validation, immutable initial status, server timestamp
+      allow create: if isValidId(registrationId) &&
+        (isValidDirectRegistration(incoming(), registrationId) || isValidRegistration(incoming(), registrationId)) &&
+        incoming().status == 'submitted' &&
+        incoming().createdAt == request.time;
+
+      // Only admin can update status (supports direct, Storage-backed, and legacy docs) or delete
+      allow update: if isValidId(registrationId) &&
+        isAdmin() &&
+        (isValidDirectRegistration(incoming(), registrationId) || isValidRegistration(incoming(), registrationId) || isValidLegacyRegistration(incoming())) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isValidId(registrationId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    // Connection check path used on boot
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

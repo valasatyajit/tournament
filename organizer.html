@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Organizer Admin Panel | Lion eSports</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0b0c0e;
+      color: #f8f9fa;
+      font: 15px/1.55 Arial, sans-serif;
+      --lime: #c0ff39;
+      --line: #303238;
+    }
+    header, main, footer {
+      width: min(1080px, 92%);
+      margin: auto;
+    }
+    header, footer, .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header { height: 80px; }
+    header strong, h1, h2 { font-weight: 1000; letter-spacing: -.04em; }
+    header strong { font-style: italic; font-size: 24px; line-height: 1; }
+    svg, em, a { color: var(--lime); }
+    a { text-decoration: none; }
+    header a, footer { font-size: 13px; color: #bec0c6; }
+    header a:hover, footer a:hover { color: #fff; }
+    em { font: bold 12px monospace; letter-spacing: .15em; font-style: normal; }
+    article {
+      padding: 26px;
+      background: #151619;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      margin-top: 12px;
+    }
+    h1 { font-size: 28px; margin: 6px 0 10px; line-height: 1.15; }
+    p { color: #bfc1c8; margin: 0 0 14px; }
+    button {
+      font: inherit;
+      color: inherit;
+      background: #1c1e22;
+      border: 1px solid #383b41;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { border-color: var(--lime); }
+    button:disabled { opacity: .65; cursor: not-allowed; }
+    .primary {
+      background: var(--lime);
+      color: #101211;
+      border: 0;
+    }
+    .primary:hover { background: #d3ff73; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .reg-card {
+      background: #1c1e22;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .reg-card h2 {
+      font-size: 20px;
+      margin: 4px 0 6px;
+      color: var(--lime);
+    }
+    .meta-list {
+      list-style: none;
+      padding: 0;
+      margin: 8px 0;
+      font-size: 14px;
+      color: #d7d9df;
+    }
+    .meta-list li { margin: 4px 0; }
+    .thumb-btn {
+      display: block;
+      width: 100%;
+      padding: 4px;
+      background: #0b0c0e;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+    .thumb-btn:hover { border-color: var(--lime); }
+    .thumb {
+      display: block;
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+    .thumb-caption {
+      display: block;
+      font-size: 12px;
+      color: #94969f;
+      padding: 6px 4px 2px;
+      text-align: center;
+    }
+    .no-shot {
+      padding: 14px;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      font-size: 13px;
+      color: #94969f;
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      font: bold 11px monospace;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #25272b;
+      color: #f8f9fa;
+    }
+    .badge.verified { background: #1e3312; color: var(--lime); }
+    .badge.rejected { background: #331618; color: #ff9b9b; }
+    .error-msg {
+      color: #ff9b9b;
+      background: #2a1719;
+      border: 1px solid #6b2d32;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      margin: 12px 0;
+    }
+    dialog {
+      width: min(880px, 94vw);
+      max-height: 92vh;
+      background: #151619;
+      color: #f8f9fa;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 22px;
+    }
+    dialog::backdrop {
+      background: rgba(5, 6, 8, 0.82);
+    }
+    .modal-img-wrap {
+      margin: 14px 0;
+      background: #0b0c0e;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .modal-img {
+      max-width: 100%;
+      max-height: 66vh;
+      object-fit: contain;
+      display: block;
+      margin: auto;
+      border-radius: 6px;
+    }
+    [hidden] { display: none !important; }
+    footer { padding: 28px 0 40px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <svg width="44" height="44" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+        <path fill-rule="evenodd" d="M24 1 35 5 46 4 43 15 47 23 39 36 24 47 9 36 1 23 5 15 2 4 13 5ZM12 12 9 22 15 32 24 39 33 32 39 22 36 12 29 15 24 10 19 15Z"/>
+        <path d="M12 18 21 21 20 24 15 23ZM36 18 27 21 28 24 33 23ZM18 27H30L25 31 30 32 24 36 18 32 23 31Z"/>
+      </svg>
+      <strong>Lion eSports</strong>
+    </div>
+    <a href="/">← Back to tournament</a>
+  </header>
+
+  <main>
+    <article id="authCard">
+      <em>ADMIN PANEL</em>
+      <h1>Sign in to view registrations</h1>
+      <p>Only authorized admins can view squad registrations and payment screenshots stored in Firebase Storage and Firestore.</p>
+      <p id="authError" class="error-msg" role="alert" hidden></p>
+      <button id="googleSignInBtn" class="primary" type="button">Sign in with Google</button>
+    </article>
+
+    <article id="boardCard" hidden>
+      <div class="row">
+        <div>
+          <em>ADMIN REGISTRATION LIST</em>
+          <h1>Submitted Squads</h1>
+        </div>
+        <div class="row">
+          <button id="refreshBtn" type="button">Refresh</button>
+          <button id="signOutBtn" type="button">Sign out</button>
+        </div>
+      </div>
+      <p id="statusLine">Loading...</p>
+      <p id="boardError" class="error-msg" role="alert" hidden></p>
+      <div id="cardsGrid" class="cards"></div>
+    </article>
+  </main>
+
+  <dialog id="screenshotModal" aria-labelledby="modalTitle">
+    <div class="row">
+      <div>
+        <em id="modalRegId"></em>
+        <h2 id="modalTitle" style="margin:4px 0 2px">Payment Screenshot</h2>
+        <p id="modalMeta" style="margin:0;font-size:13px"></p>
+      </div>
+      <button id="modalCloseTopBtn" type="button" aria-label="Close modal">✕</button>
+    </div>
+    <div class="modal-img-wrap">
+      <img id="modalImg" class="modal-img" alt="Full-size payment screenshot">
+    </div>
+    <p id="modalError" class="error-msg" role="alert" hidden></p>
+    <div class="row">
+      <button id="modalDownloadBtn" class="primary" type="button">Download Screenshot</button>
+      <button id="modalCloseBtn" type="button">Close</button>
+    </div>
+  </dialog>
+
+  <footer>
+    <span>© 2027 Lion eSports</span>
+    <a href="/">Public tournament page</a>
+  </footer>
+
+  <script type="module">
+    import {
+      watchOrganizerAuth,
+      signInOrganizer,
+      signOutOrganizer,
+      fetchOrganizerRegistrations,
+      resolveAdminScreenshotUrl,
+      downloadAdminScreenshot,
+      updateRegistrationStatus,
+    } from '/src/firebase-client.js';
+
+    const q = (s) => document.querySelector(s);
+    const authCard = q('#authCard');
+    const boardCard = q('#boardCard');
+    const authError = q('#authError');
+    const boardError = q('#boardError');
+    const statusLine = q('#statusLine');
+    const cardsGrid = q('#cardsGrid');
+
+    const modal = q('#screenshotModal');
+    const modalRegId = q('#modalRegId');
+    const modalTitle = q('#modalTitle');
+    const modalMeta = q('#modalMeta');
+    const modalImg = q('#modalImg');
+    const modalError = q('#modalError');
+    const modalDownloadBtn = q('#modalDownloadBtn');
+
+    let modalItem = null;
+    let modalResolvedUrl = '';
+
+    function openScreenshotModal(item, url) {
+      modalItem = item;
+      modalResolvedUrl = url;
+      modalError.hidden = true;
+      modalRegId.textContent = item.registrationId || item.id;
+      modalTitle.textContent = item.squadName || 'Payment Screenshot';
+      modalMeta.textContent = `${item.userName || item.player1Name || ''} • ${item.mobileNumber || item.player1Number || ''}`;
+      modalImg.src = url;
+      modalImg.alt = `Full-size payment screenshot for ${item.squadName || item.id}`;
+      modal.showModal();
+    }
+
+    function closeScreenshotModal() {
+      modal.close();
+      modalImg.removeAttribute('src');
+      modalItem = null;
+      modalResolvedUrl = '';
+    }
+
+    q('#modalCloseTopBtn').onclick = closeScreenshotModal;
+    q('#modalCloseBtn').onclick = closeScreenshotModal;
+    modal.onclick = (e) => {
+      if (e.target === modal) closeScreenshotModal();
+    };
+
+    modalDownloadBtn.onclick = async () => {
+      if (!modalItem) return;
+      modalError.hidden = true;
+      modalDownloadBtn.disabled = true;
+      try {
+        await downloadAdminScreenshot(modalItem, modalResolvedUrl);
+      } catch (err) {
+        modalError.textContent = err instanceof Error ? err.message : 'Download failed.';
+        modalError.hidden = false;
+      } finally {
+        modalDownloadBtn.disabled = false;
+      }
+    };
+
+    async function renderRegistrations(items) {
+      cardsGrid.replaceChildren();
+      statusLine.textContent = `${items.length} squad registration${items.length === 1 ? '' : 's'}`;
+
+      if (items.length === 0) {
+        const empty = document.createElement('p');
+        empty.textContent = 'No squad registrations submitted yet.';
+        cardsGrid.appendChild(empty);
+        return;
+      }
+
+      for (const item of items) {
+        const card = document.createElement('div');
+        card.className = 'reg-card';
+
+        const topWrap = document.createElement('div');
+
+        const topRow = document.createElement('div');
+        topRow.className = 'row';
+
+        const idCode = document.createElement('em');
+        idCode.textContent = item.registrationId || item.id;
+
+        const badge = document.createElement('span');
+        badge.className = `badge ${item.status || 'submitted'}`;
+        badge.textContent = item.status || 'submitted';
+
+        topRow.append(idCode, badge);
+
+        const title = document.createElement('h2');
+        title.textContent = item.squadName || 'Unnamed Squad';
+
+        const list = document.createElement('ul');
+        list.className = 'meta-list';
+        const lines = [
+          `User (IGL): ${item.userName || item.player1Name} — ${item.mobileNumber || item.player1Number}`,
+          `Player 2: ${item.player2Name} — ${item.player2Number}`,
+          `Player 3: ${item.player3Name}`,
+          `Player 4: ${item.player4Name}`,
+        ];
+        if (item.substituteName) {
+          lines.push(`Substitute: ${item.substituteName}`);
+        }
+        for (const text of lines) {
+          const li = document.createElement('li');
+          li.textContent = text;
+          list.appendChild(li);
+        }
+
+        topWrap.append(topRow, title, list);
+
+        const resolvedUrl = await resolveAdminScreenshotUrl(item);
+
+        const actions = document.createElement('div');
+        actions.className = 'row';
+        actions.style.marginTop = '10px';
+
+        if (resolvedUrl) {
+          const mediaBox = document.createElement('div');
+          const thumbBtn = document.createElement('button');
+          thumbBtn.type = 'button';
+          thumbBtn.className = 'thumb-btn';
+          thumbBtn.setAttribute(
+            'aria-label',
+            `View full-size payment screenshot for ${item.squadName || item.id}`
+          );
+
+          const img = document.createElement('img');
+          img.className = 'thumb';
+          img.alt = `${item.squadName || item.id} payment screenshot thumbnail`;
+          img.src = resolvedUrl;
+
+          const caption = document.createElement('span');
+          caption.className = 'thumb-caption';
+          caption.textContent = 'Click thumbnail to view full size';
+
+          thumbBtn.append(img, caption);
+          thumbBtn.onclick = () => openScreenshotModal(item, resolvedUrl);
+          mediaBox.appendChild(thumbBtn);
+
+          const dlBtn = document.createElement('button');
+          dlBtn.type = 'button';
+          dlBtn.textContent = 'Download Screenshot';
+          dlBtn.onclick = async () => {
+            dlBtn.disabled = true;
+            try {
+              await downloadAdminScreenshot(item, resolvedUrl);
+            } catch (err) {
+              boardError.textContent = err instanceof Error ? err.message : 'Download failed.';
+              boardError.hidden = false;
+            } finally {
+              dlBtn.disabled = false;
+            }
+          };
+          actions.appendChild(dlBtn);
+          card.append(topWrap, mediaBox, actions);
+        } else {
+          card.append(topWrap, actions);
+        }
+
+        const verifyBtn = document.createElement('button');
+        verifyBtn.type = 'button';
+        verifyBtn.textContent = 'Mark Verified';
+        verifyBtn.onclick = async () => {
+          await updateRegistrationStatus(item.id, 'verified');
+          await loadBoard();
+        };
+
+        const rejectBtn = document.createElement('button');
+        rejectBtn.type = 'button';
+        rejectBtn.textContent = 'Reject';
+        rejectBtn.onclick = async () => {
+          await updateRegistrationStatus(item.id, 'rejected');
+          await loadBoard();
+        };
+
+        actions.append(verifyBtn, rejectBtn);
+        cardsGrid.appendChild(card);
+      }
+    }
+
+    async function loadBoard() {
+      boardError.hidden = true;
+      try {
+        const items = await fetchOrganizerRegistrations();
+        await renderRegistrations(items);
+      } catch {
+        cardsGrid.replaceChildren();
+        statusLine.textContent = '0 squad registrations';
+        boardError.textContent = 'Access denied. Sign in with the authorized admin Google account.';
+        boardError.hidden = false;
+      }
+    }
+
+    watchOrganizerAuth(async (user) => {
+      if (!user) {
+        authCard.hidden = false;
+        boardCard.hidden = true;
+        return;
+      }
+      authCard.hidden = true;
+      boardCard.hidden = false;
+      await loadBoard();
+    });
+
+    q('#googleSignInBtn').onclick = async () => {
+      authError.hidden = true;
+      try {
+        await signInOrganizer();
+      } catch (err) {
+        authError.textContent = err instanceof Error ? err.message : 'Google Sign-In failed.';
+        authError.hidden = false;
+      }
+    };
+
+    q('#signOutBtn').onclick = () => signOutOrganizer();
+    q('#refreshBtn').onclick = () => loadBoard();
+  </script>
+</body>
+</html>

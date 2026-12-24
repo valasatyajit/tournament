@@ -1,0 +1,49 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Deny all reads and writes by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'satyajitvala177@gmail.com';
+    }
+
+    function isValidRegistrationId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidScreenshotUpload(fileName) {
+      return fileName is string &&
+        fileName.size() >= 1 &&
+        fileName.size() <= 128 &&
+        fileName.matches('^[a-zA-Z0-9._\\-]+\\.(jpg|jpeg|png|webp)$') &&
+        request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('^image/(jpeg|jpg|png|webp)$');
+    }
+
+    match /payment-screenshots/{registrationId}/{fileName} {
+      // Only verified Admin can view or download payment screenshots
+      allow read: if isAdmin();
+
+      // Users can upload a new image screenshot during registration (no overwrite)
+      allow create: if isValidRegistrationId(registrationId) &&
+        isValidScreenshotUpload(fileName) &&
+        resource == null;
+
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+  }
+}
