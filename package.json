@@ -1,0 +1,15 @@
+{
+  "name": "lion-esports-new-year-cup-2027",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check lib/registrations.js && node --check lib/auth.js",
+    "lint": "node --check server.js && node --check lib/registrations.js && node --check lib/auth.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
