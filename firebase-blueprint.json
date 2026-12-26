@@ -14,8 +14,9 @@
         },
         "userName": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 60,
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z][A-Za-z0-9 ._-]{1,39}$",
           "description": "Primary registrant / leader full name."
         },
         "mobileNumber": {
@@ -33,8 +34,9 @@
         },
         "player1Name": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 60,
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z][A-Za-z0-9 ._-]{1,39}$",
           "description": "Player 1 (IGL / team leader) name."
         },
         "player1Number": {
@@ -46,8 +48,9 @@
         },
         "player2Name": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 60,
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z][A-Za-z0-9 ._-]{1,39}$",
           "description": "Player 2 name."
         },
         "player2Number": {
@@ -59,21 +62,23 @@
         },
         "player3Name": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 60,
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z][A-Za-z0-9 ._-]{1,39}$",
           "description": "Player 3 name."
         },
         "player4Name": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 60,
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z][A-Za-z0-9 ._-]{1,39}$",
           "description": "Player 4 name."
         },
         "substituteName": {
           "type": "string",
           "minLength": 0,
           "maxLength": 60,
-          "description": "Optional substitute player name."
+          "description": "Deprecated optional substitute player name for earlier registrations."
         },
         "screenshotUrl": {
           "type": "string",
@@ -89,7 +94,7 @@
         },
         "entryFee": {
           "type": "number",
-          "description": "Fixed squad entry fee (1200)."
+          "description": "Squad entry fee (1000; 1200 for earlier registrations)."
         },
         "status": {
           "type": "string",
@@ -113,7 +118,6 @@
         "player2Number",
         "player3Name",
         "player4Name",
-        "substituteName",
         "entryFee",
         "status",
         "createdAt"

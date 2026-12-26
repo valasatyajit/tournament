@@ -62,6 +62,59 @@ service cloud.firestore {
         val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$');
     }
 
+    function isValidPlayerName(val) {
+      return val is string &&
+        val.size() >= 2 &&
+        val.size() <= 40 &&
+        val.matches('^[A-Za-z][A-Za-z0-9 ._-]{1,39}$');
+    }
+
+    function isValidSquadRegistration(data, regId) {
+      return data.keys().hasAll([
+          'registrationId',
+          'userName',
+          'mobileNumber',
+          'squadName',
+          'player1Name',
+          'player1Number',
+          'player2Name',
+          'player2Number',
+          'player3Name',
+          'player4Name',
+          'entryFee',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'registrationId',
+          'userName',
+          'mobileNumber',
+          'squadName',
+          'player1Name',
+          'player1Number',
+          'player2Name',
+          'player2Number',
+          'player3Name',
+          'player4Name',
+          'entryFee',
+          'status',
+          'createdAt'
+        ]) &&
+        data.registrationId == regId &&
+        isValidPlayerName(data.userName) &&
+        isValidPhone(data.mobileNumber) &&
+        isValidName(data.squadName, 48) &&
+        isValidPlayerName(data.player1Name) &&
+        isValidPhone(data.player1Number) &&
+        isValidPlayerName(data.player2Name) &&
+        isValidPhone(data.player2Number) &&
+        isValidPlayerName(data.player3Name) &&
+        isValidPlayerName(data.player4Name) &&
+        data.entryFee == 1000 &&
+        data.status in ['submitted', 'verified', 'rejected'] &&
+        data.createdAt is timestamp;
+    }
+
     function isValidDirectRegistration(data, regId) {
       return data.keys().hasAll([
           'registrationId',
@@ -107,7 +160,7 @@ service cloud.firestore {
         isValidName(data.player4Name, 60) &&
         data.substituteName is string &&
         data.substituteName.size() <= 60 &&
-        data.entryFee == 1200 &&
+        data.entryFee in [1000, 1200] &&
         data.status in ['submitted', 'verified', 'rejected'] &&
         data.createdAt is timestamp;
     }
@@ -163,7 +216,7 @@ service cloud.firestore {
         data.substituteName.size() <= 60 &&
         isValidScreenshotUrl(data.screenshotUrl) &&
         isValidStoragePath(data.storagePath, regId) &&
-        data.entryFee == 1200 &&
+        data.entryFee in [1000, 1200] &&
         data.status in ['submitted', 'verified', 'rejected'] &&
         data.createdAt is timestamp;
     }
@@ -219,14 +272,15 @@ service cloud.firestore {
 
       // Registration submission: strict validation, immutable initial status, server timestamp
       allow create: if isValidId(registrationId) &&
-        (isValidDirectRegistration(incoming(), registrationId) || isValidRegistration(incoming(), registrationId)) &&
+        (isValidSquadRegistration(incoming(), registrationId) || isValidRegistration(incoming(), registrationId)) &&
+        incoming().entryFee == 1000 &&
         incoming().status == 'submitted' &&
         incoming().createdAt == request.time;
 
-      // Only admin can update status (supports direct, Storage-backed, and legacy docs) or delete
+      // Only admin can update status (supports current, earlier direct, Storage-backed, and legacy docs) or delete
       allow update: if isValidId(registrationId) &&
         isAdmin() &&
-        (isValidDirectRegistration(incoming(), registrationId) || isValidRegistration(incoming(), registrationId) || isValidLegacyRegistration(incoming())) &&
+        (isValidSquadRegistration(incoming(), registrationId) || isValidDirectRegistration(incoming(), registrationId) || isValidRegistration(incoming(), registrationId) || isValidLegacyRegistration(incoming())) &&
         incoming().createdAt == existing().createdAt &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status']);
 

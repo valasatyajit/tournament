@@ -1,5 +1,5 @@
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
-export const ENTRY_FEE = 1200;
+export const ENTRY_FEE = 1000;
 
 const ALLOWED_IMAGE_TYPES = new Map([
   ['image/jpeg', 'jpg'],
@@ -19,19 +19,32 @@ export function normalizePhone(phone) {
   return digits;
 }
 
+export const PLAYER_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9 ._-]{1,39}$/;
+
+export function formatPlayerName(name) {
+  const collapsed = String(name ?? '').replace(/\s+/g, ' ').trim();
+  if (!collapsed) return '';
+  if (collapsed === collapsed.toLowerCase()) {
+    return collapsed
+      .split(' ')
+      .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ''))
+      .join(' ');
+  }
+  return collapsed;
+}
+
 export function validateSquadDetails(input) {
   if (!input || typeof input !== 'object') {
     return { valid: false, error: 'Please fill out the squad details.' };
   }
 
-  const squadName = String(input.squadName ?? '').trim();
-  const player1Name = String(input.player1Name ?? '').trim();
+  const squadName = String(input.squadName ?? '').replace(/\s+/g, ' ').trim();
+  const player1Name = formatPlayerName(input.player1Name);
   const player1Number = normalizePhone(input.player1Number);
-  const player2Name = String(input.player2Name ?? '').trim();
+  const player2Name = formatPlayerName(input.player2Name);
   const player2Number = normalizePhone(input.player2Number);
-  const player3Name = String(input.player3Name ?? '').trim();
-  const player4Name = String(input.player4Name ?? '').trim();
-  const substituteName = String(input.substituteName ?? '').trim();
+  const player3Name = formatPlayerName(input.player3Name);
+  const player4Name = formatPlayerName(input.player4Name);
 
   if (squadName.length < 1 || squadName.length > 48) {
     return { valid: false, error: 'Squad name must be 1 to 48 characters.' };
@@ -44,8 +57,11 @@ export function validateSquadDetails(input) {
     ['Player 4', player4Name],
   ];
   for (const [label, value] of names) {
-    if (value.length < 1 || value.length > 60) {
-      return { valid: false, error: `${label} name must be 1 to 60 characters.` };
+    if (!PLAYER_NAME_PATTERN.test(value)) {
+      return {
+        valid: false,
+        error: `${label} name must be 2 to 40 characters, start with a letter, and use letters, numbers, spaces, ., _, or -.`,
+      };
     }
   }
 
@@ -54,9 +70,6 @@ export function validateSquadDetails(input) {
   }
   if (!/^[6-9][0-9]{9}$/.test(player2Number)) {
     return { valid: false, error: 'Enter a valid 10-digit Player 2 WhatsApp number.' };
-  }
-  if (substituteName.length > 60) {
-    return { valid: false, error: 'Substitute player name must be at most 60 characters.' };
   }
 
   return {
@@ -69,7 +82,6 @@ export function validateSquadDetails(input) {
       player2Number,
       player3Name,
       player4Name,
-      substituteName,
     },
   };
 }
@@ -202,4 +214,46 @@ export function getDownloadFilename(registrationId, storagePath, squadName) {
   const extMatch = String(storagePath ?? '').toLowerCase().match(/\.(jpg|jpeg|png|webp)$/);
   const ext = extMatch ? extMatch[1] : 'jpg';
   return `${safeSquad}-${safeId}.${ext}`;
+}
+
+export const ORGANIZER_WHATSAPP_NUMBER = '919213488440';
+export const SCANNER_ASSET_PATH = '/assets/aistudio/Lion-eSports-UPI_c9756e6c.png';
+export const PRIZE_POOL = 30000;
+
+export function buildWhatsAppPaymentUrl(
+  squad,
+  { registrationId = '', origin = '' } = {}
+) {
+  const cleanOrigin = String(origin ?? '').replace(/\/+$/, '');
+  const scannerUrl = cleanOrigin ? `${cleanOrigin}${SCANNER_ASSET_PATH}` : SCANNER_ASSET_PATH;
+  const formattedFee = `₹${ENTRY_FEE.toLocaleString('en-IN')}`;
+  const formattedPrize = `₹${PRIZE_POOL.toLocaleString('en-IN')}`;
+
+  if (!squad || typeof squad !== 'object') {
+    const fallbackLines = [
+      '*Lion eSports — BGMI New Year Cup 2027*',
+      `Entry Fee (Price): ${formattedFee} | Prize Pool: ${formattedPrize}`,
+      `UPI Payment Scanner: ${scannerUrl}`,
+      'Please share registration & payment confirmation details.',
+    ];
+    return `https://wa.me/${ORGANIZER_WHATSAPP_NUMBER}?text=${encodeURIComponent(fallbackLines.join('\n'))}`;
+  }
+
+  const lines = [
+    '*Lion eSports — BGMI New Year Cup 2027*',
+    ...(registrationId ? [`Registration ID: ${registrationId}`] : []),
+    `Squad Name: ${squad.squadName}`,
+    `Entry Fee (Price): ${formattedFee} | Prize Pool: ${formattedPrize}`,
+    '',
+    '*Squad Lineup:*',
+    `1. ${squad.player1Name} (IGL: ${squad.player1Number})`,
+    `2. ${squad.player2Name} (${squad.player2Number})`,
+    `3. ${squad.player3Name}`,
+    `4. ${squad.player4Name}`,
+    '',
+    `UPI Payment Scanner: ${scannerUrl}`,
+    'Please share/confirm our squad payment for registration.',
+  ];
+
+  return `https://wa.me/${ORGANIZER_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
