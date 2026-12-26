@@ -217,24 +217,20 @@ export function getDownloadFilename(registrationId, storagePath, squadName) {
 }
 
 export const ORGANIZER_WHATSAPP_NUMBER = '919213488440';
-export const SCANNER_ASSET_PATH = '/assets/aistudio/Lion-eSports-UPI_c9756e6c.png';
 export const PRIZE_POOL = 30000;
 
 export function buildWhatsAppPaymentUrl(
   squad,
-  { registrationId = '', origin = '' } = {}
+  { registrationId = '' } = {}
 ) {
-  const cleanOrigin = String(origin ?? '').replace(/\/+$/, '');
-  const scannerUrl = cleanOrigin ? `${cleanOrigin}${SCANNER_ASSET_PATH}` : SCANNER_ASSET_PATH;
   const formattedFee = `₹${ENTRY_FEE.toLocaleString('en-IN')}`;
   const formattedPrize = `₹${PRIZE_POOL.toLocaleString('en-IN')}`;
 
   if (!squad || typeof squad !== 'object') {
     const fallbackLines = [
       '*Lion eSports — BGMI New Year Cup 2027*',
-      `Entry Fee (Price): ${formattedFee} | Prize Pool: ${formattedPrize}`,
-      `UPI Payment Scanner: ${scannerUrl}`,
-      'Please share registration & payment confirmation details.',
+      `Entry Fee: ${formattedFee} | Prize Pool: ${formattedPrize}`,
+      'Regarding BGMI Squad Tournament registration & payment.',
     ];
     return `https://wa.me/${ORGANIZER_WHATSAPP_NUMBER}?text=${encodeURIComponent(fallbackLines.join('\n'))}`;
   }
@@ -243,16 +239,13 @@ export function buildWhatsAppPaymentUrl(
     '*Lion eSports — BGMI New Year Cup 2027*',
     ...(registrationId ? [`Registration ID: ${registrationId}`] : []),
     `Squad Name: ${squad.squadName}`,
-    `Entry Fee (Price): ${formattedFee} | Prize Pool: ${formattedPrize}`,
+    `Entry Fee: ${formattedFee} | Prize Pool: ${formattedPrize}`,
     '',
     '*Squad Lineup:*',
     `1. ${squad.player1Name} (IGL: ${squad.player1Number})`,
     `2. ${squad.player2Name} (${squad.player2Number})`,
     `3. ${squad.player3Name}`,
     `4. ${squad.player4Name}`,
-    '',
-    `UPI Payment Scanner: ${scannerUrl}`,
-    'Please share/confirm our squad payment for registration.',
   ];
 
   return `https://wa.me/${ORGANIZER_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;

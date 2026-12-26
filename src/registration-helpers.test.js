@@ -166,7 +166,7 @@ test('generates valid registration IDs and safe download filenames', () => {
   );
 });
 
-test('builds WhatsApp payment URL with squad details, entry fee price, registration ID, and scanner URL', () => {
+test('builds WhatsApp payment URL with squad details, entry fee, and registration ID', () => {
   const url = buildWhatsAppPaymentUrl(
     {
       squadName: 'Alpha Lions',
@@ -177,15 +177,14 @@ test('builds WhatsApp payment URL with squad details, entry fee price, registrat
       player3Name: 'Kabir Joshi',
       player4Name: 'Dev Mehta',
     },
-    { registrationId: 'reg_1700000000_wa1', origin: 'https://example.com' }
+    { registrationId: 'reg_1700000000_wa1' }
   );
   assert.ok(url.startsWith(`https://wa.me/${ORGANIZER_WHATSAPP_NUMBER}?text=`));
   const decoded = decodeURIComponent(url.split('?text=')[1]);
   assert.match(decoded, /Registration ID: reg_1700000000_wa1/);
   assert.match(decoded, /Squad Name: Alpha Lions/);
-  assert.match(decoded, /Entry Fee \(Price\): ₹1,000/);
+  assert.match(decoded, /Entry Fee: ₹1,000/);
   assert.match(decoded, /Prize Pool: ₹30,000/);
   assert.match(decoded, /Aarav Patel \(IGL: 9876543210\)/);
   assert.match(decoded, /Dev Mehta/);
-  assert.match(decoded, /https:\/\/example\.com\/assets\/aistudio\/Lion-eSports-UPI_c9756e6c\.png/);
 });
