@@ -44,16 +44,18 @@
     }
     h1 { font-size: 28px; margin: 6px 0 10px; line-height: 1.15; }
     p { color: #bfc1c8; margin: 0 0 14px; }
-    button {
+    button, input {
       font: inherit;
       color: inherit;
       background: #1c1e22;
       border: 1px solid #383b41;
       border-radius: 10px;
       padding: 10px 14px;
-      cursor: pointer;
-      font-weight: bold;
     }
+    input { width: 100%; margin-top: 6px; display: block; }
+    input:focus { outline: 2px solid var(--lime); }
+    label { display: block; font-size: 14px; margin-top: 12px; }
+    button { cursor: pointer; font-weight: bold; }
     button:hover { border-color: var(--lime); }
     button:disabled { opacity: .65; cursor: not-allowed; }
     .primary {
@@ -62,6 +64,18 @@
       border: 0;
     }
     .primary:hover { background: #d3ff73; }
+    .settings-box {
+      margin-top: 16px;
+      padding: 18px;
+      background: #1c1e22;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
     .cards {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
@@ -90,7 +104,7 @@
       font-size: 14px;
       color: #d7d9df;
     }
-    .meta-list li { margin: 4px 0; }
+    .meta-list li { margin: 4px 0; overflow-wrap: anywhere; }
     .thumb-btn {
       display: block;
       width: 100%;
@@ -128,15 +142,24 @@
       text-transform: uppercase;
       padding: 3px 8px;
       border-radius: 6px;
-      background: #25272b;
-      color: #f8f9fa;
+      background: #2a2411;
+      color: #fcd34d;
     }
-    .badge.verified { background: #1e3312; color: var(--lime); }
+    .badge.confirmed { background: #1e3312; color: var(--lime); }
     .badge.rejected { background: #331618; color: #ff9b9b; }
     .error-msg {
       color: #ff9b9b;
       background: #2a1719;
       border: 1px solid #6b2d32;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      margin: 12px 0;
+    }
+    .ok-msg {
+      color: #d9f99d;
+      background: #182113;
+      border: 1px solid #65a30d;
       border-radius: 10px;
       padding: 12px 14px;
       font-size: 14px;
@@ -172,6 +195,10 @@
     }
     [hidden] { display: none !important; }
     footer { padding: 28px 0 40px; }
+    @media (max-width: 720px) {
+      .settings-grid { grid-template-columns: 1fr; }
+      input { font-size: 16px; }
+    }
   </style>
 </head>
 <body>
@@ -186,24 +213,65 @@
   <main>
     <article id="authCard">
       <em>ADMIN PANEL</em>
-      <h1>Sign in to view registrations</h1>
-      <p>Only authorized admins can view squad registrations and payment screenshots stored in Firebase Storage and Firestore.</p>
+      <h1 id="authHeading">Sign in to manage registrations</h1>
+      <p id="authSubtitle">Sign in with your admin passcode to review Google Sheets squad registrations, verify payments, and update UPI / QR payment settings.</p>
+
+      <form id="bootstrapForm" hidden>
+        <label>Create Admin Passcode (8+ characters)
+          <input id="bootstrapPasscode" type="password" minlength="8" maxlength="128" required placeholder="Choose a strong admin passcode">
+        </label>
+        <p style="font-size:13px;color:#94969f;margin-top:8px">First-run setup: set <code>ADMIN_PASSCODE</code> in environment secrets for permanent deployments.</p>
+        <button class="primary" type="submit" style="margin-top:12px">Claim Admin Access</button>
+      </form>
+
+      <form id="loginForm" hidden>
+        <label>Admin Passcode
+          <input id="loginPasscode" type="password" required placeholder="Enter admin passcode">
+        </label>
+        <button class="primary" type="submit" style="margin-top:14px">Sign in</button>
+      </form>
+
       <p id="authError" class="error-msg" role="alert" hidden></p>
-      <button id="googleSignInBtn" class="primary" type="button">Sign in with Google</button>
     </article>
 
     <article id="boardCard" hidden>
       <div class="row">
         <div>
-          <em>ADMIN REGISTRATION LIST</em>
+          <em>GOOGLE SHEETS ADMIN PORTAL</em>
           <h1>Submitted Squads</h1>
         </div>
         <div class="row">
+          <button id="toggleSettingsBtn" type="button">Payment Settings</button>
           <button id="refreshBtn" type="button">Refresh</button>
           <button id="signOutBtn" type="button">Sign out</button>
         </div>
       </div>
-      <p id="statusLine">Loading...</p>
+
+      <section id="settingsPanel" class="settings-box" hidden>
+        <em>UPI &amp; QR SETTINGS</em>
+        <h2 style="margin:4px 0 8px;font-size:20px">Manage Tournament Payment Details</h2>
+        <p style="font-size:13px;margin-bottom:10px">Add or update the official UPI ID and QR Code shown on Step 3 whenever ready. Leave blank if UPI ID is not finalized yet.</p>
+        <form id="settingsForm">
+          <div class="settings-grid">
+            <label>Official UPI ID (Optional)
+              <input id="upiIdInput" type="text" placeholder="e.g. lionesports@okaxis">
+            </label>
+            <label>Custom QR Code Image URL (Optional, https://)
+              <input id="qrUrlInput" type="url" placeholder="https://... (auto-filled if uploaded below)">
+            </label>
+          </div>
+          <label>Or Upload New UPI QR Code Image (JPG, PNG, WebP, max 5 MB)
+            <input id="qrFileInput" type="file" accept="image/jpeg,image/png,image/webp">
+          </label>
+          <p id="settingsError" class="error-msg" role="alert" hidden></p>
+          <p id="settingsOk" class="ok-msg" hidden></p>
+          <div class="row" style="margin-top:14px;justify-content:flex-start">
+            <button id="saveSettingsBtn" class="primary" type="submit">Save Payment Settings</button>
+          </div>
+        </form>
+      </section>
+
+      <p id="statusLine" style="margin-top:14px">Loading...</p>
       <p id="boardError" class="error-msg" role="alert" hidden></p>
       <div id="cardsGrid" class="cards"></div>
     </article>
@@ -223,7 +291,7 @@
     </div>
     <p id="modalError" class="error-msg" role="alert" hidden></p>
     <div class="row">
-      <button id="modalDownloadBtn" class="primary" type="button">Download Screenshot</button>
+      <a id="modalOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="primary" style="padding:10px 14px;border-radius:10px;font-weight:bold">Open Original Image ↗</a>
       <button id="modalCloseBtn" type="button">Close</button>
     </div>
   </dialog>
@@ -235,22 +303,40 @@
 
   <script type="module">
     import {
-      watchOrganizerAuth,
-      signInOrganizer,
-      signOutOrganizer,
-      fetchOrganizerRegistrations,
-      resolveAdminScreenshotUrl,
-      downloadAdminScreenshot,
-      updateRegistrationStatus,
-    } from '/src/firebase-client.js';
+      getDownloadFilename,
+      validatePaymentConfigInput,
+      validateScreenshotFile,
+    } from '/src/registration-helpers.js';
+    import {
+      getAdminAuthStatus,
+      bootstrapAdminPasscode,
+      loginAdmin,
+      logoutAdmin,
+      fetchPublicPaymentConfig,
+      fetchAdminRegistrations,
+      updateAdminRegistrationStatus,
+      updateAdminPaymentConfig,
+      readFileAsBase64,
+    } from '/src/sheets-api.js';
 
     const q = (s) => document.querySelector(s);
     const authCard = q('#authCard');
     const boardCard = q('#boardCard');
+    const bootstrapForm = q('#bootstrapForm');
+    const loginForm = q('#loginForm');
+    const authHeading = q('#authHeading');
     const authError = q('#authError');
     const boardError = q('#boardError');
     const statusLine = q('#statusLine');
     const cardsGrid = q('#cardsGrid');
+
+    const settingsPanel = q('#settingsPanel');
+    const settingsForm = q('#settingsForm');
+    const upiIdInput = q('#upiIdInput');
+    const qrUrlInput = q('#qrUrlInput');
+    const qrFileInput = q('#qrFileInput');
+    const settingsError = q('#settingsError');
+    const settingsOk = q('#settingsOk');
 
     const modal = q('#screenshotModal');
     const modalRegId = q('#modalRegId');
@@ -258,28 +344,36 @@
     const modalMeta = q('#modalMeta');
     const modalImg = q('#modalImg');
     const modalError = q('#modalError');
-    const modalDownloadBtn = q('#modalDownloadBtn');
+    const modalOpenLink = q('#modalOpenLink');
 
-    let modalItem = null;
-    let modalResolvedUrl = '';
+    let adminToken = '';
 
-    function openScreenshotModal(item, url) {
-      modalItem = item;
-      modalResolvedUrl = url;
+    function statusBadgeClass(status) {
+      const s = String(status || '').toLowerCase();
+      if (s === 'confirmed') return 'badge confirmed';
+      if (s === 'rejected') return 'badge rejected';
+      return 'badge';
+    }
+
+    function openScreenshotModal(item) {
       modalError.hidden = true;
-      modalRegId.textContent = item.registrationId || item.id;
-      modalTitle.textContent = item.squadName || 'Payment Screenshot';
-      modalMeta.textContent = `${item.userName || item.player1Name || ''} • ${item.mobileNumber || item.player1Number || ''}`;
-      modalImg.src = url;
-      modalImg.alt = `Full-size payment screenshot for ${item.squadName || item.id}`;
+      modalRegId.textContent = item.registrationId || '';
+      modalTitle.textContent = item.teamName || 'Payment Screenshot';
+      modalMeta.textContent = `${item.captainName || ''} • ${item.mobileNumber || ''} • UTR: ${item.transactionId || ''}`;
+      modalImg.src = item.screenshotUrl;
+      modalImg.alt = `Payment screenshot for ${item.teamName || item.registrationId}`;
+      modalOpenLink.href = item.screenshotUrl;
+      modalOpenLink.download = getDownloadFilename(
+        item.registrationId,
+        item.screenshotUrl,
+        item.teamName
+      );
       modal.showModal();
     }
 
     function closeScreenshotModal() {
       modal.close();
       modalImg.removeAttribute('src');
-      modalItem = null;
-      modalResolvedUrl = '';
     }
 
     q('#modalCloseTopBtn').onclick = closeScreenshotModal;
@@ -288,27 +382,13 @@
       if (e.target === modal) closeScreenshotModal();
     };
 
-    modalDownloadBtn.onclick = async () => {
-      if (!modalItem) return;
-      modalError.hidden = true;
-      modalDownloadBtn.disabled = true;
-      try {
-        await downloadAdminScreenshot(modalItem, modalResolvedUrl);
-      } catch (err) {
-        modalError.textContent = err instanceof Error ? err.message : 'Download failed.';
-        modalError.hidden = false;
-      } finally {
-        modalDownloadBtn.disabled = false;
-      }
-    };
-
-    async function renderRegistrations(items) {
+    function renderRegistrations(items) {
       cardsGrid.replaceChildren();
       statusLine.textContent = `${items.length} squad registration${items.length === 1 ? '' : 's'}`;
 
       if (items.length === 0) {
         const empty = document.createElement('p');
-        empty.textContent = 'No squad registrations submitted yet.';
+        empty.textContent = 'No squad registrations saved in Google Sheets yet.';
         cardsGrid.appendChild(empty);
         return;
       }
@@ -318,33 +398,33 @@
         card.className = 'reg-card';
 
         const topWrap = document.createElement('div');
-
         const topRow = document.createElement('div');
         topRow.className = 'row';
 
         const idCode = document.createElement('em');
-        idCode.textContent = item.registrationId || item.id;
+        idCode.textContent = item.registrationId || 'NO-ID';
 
         const badge = document.createElement('span');
-        badge.className = `badge ${item.status || 'submitted'}`;
-        badge.textContent = item.status || 'submitted';
+        badge.className = statusBadgeClass(item.paymentStatus);
+        badge.textContent = item.paymentStatus || 'Pending Verification';
 
         topRow.append(idCode, badge);
 
         const title = document.createElement('h2');
-        title.textContent = item.squadName || 'Unnamed Squad';
+        title.textContent = item.teamName || 'Unnamed Team';
 
         const list = document.createElement('ul');
         list.className = 'meta-list';
         const lines = [
-          `User (IGL): ${item.userName || item.player1Name} — ${item.mobileNumber || item.player1Number}`,
-          `Player 2: ${item.player2Name} — ${item.player2Number}`,
-          `Player 3: ${item.player3Name}`,
-          `Player 4: ${item.player4Name}`,
+          `Date & Time: ${item.submittedAt || '—'}`,
+          `Contacts: ${item.mobileNumber || '—'}`,
+          `Player 1 (Captain): ${item.player1Name || item.captainName || '—'}`,
+          `Player 2: ${item.player2Name || '—'}`,
+          `Player 3: ${item.player3Name || '—'}`,
+          `Player 4: ${item.player4Name || '—'}`,
+          ...(item.substituteName ? [`Substitute: ${item.substituteName}`] : []),
+          `Transaction ID: ${item.transactionId || '—'}`,
         ];
-        if (item.substituteName) {
-          lines.push(`Substitute: ${item.substituteName}`);
-        }
         for (const text of lines) {
           const li = document.createElement('li');
           li.textContent = text;
@@ -353,112 +433,231 @@
 
         topWrap.append(topRow, title, list);
 
-        const resolvedUrl = await resolveAdminScreenshotUrl(item);
-
         const actions = document.createElement('div');
         actions.className = 'row';
         actions.style.marginTop = '10px';
 
-        if (resolvedUrl) {
+        if (item.screenshotUrl) {
           const mediaBox = document.createElement('div');
           const thumbBtn = document.createElement('button');
           thumbBtn.type = 'button';
           thumbBtn.className = 'thumb-btn';
           thumbBtn.setAttribute(
             'aria-label',
-            `View full-size payment screenshot for ${item.squadName || item.id}`
+            `View full-size payment screenshot for ${item.teamName || item.registrationId}`
           );
 
           const img = document.createElement('img');
           img.className = 'thumb';
-          img.alt = `${item.squadName || item.id} payment screenshot thumbnail`;
-          img.src = resolvedUrl;
+          img.alt = `${item.teamName || item.registrationId} payment screenshot`;
+          img.src = item.screenshotUrl;
 
           const caption = document.createElement('span');
           caption.className = 'thumb-caption';
-          caption.textContent = 'Click thumbnail to view full size';
+          caption.textContent = 'Click to view full screenshot';
 
           thumbBtn.append(img, caption);
-          thumbBtn.onclick = () => openScreenshotModal(item, resolvedUrl);
+          thumbBtn.onclick = () => openScreenshotModal(item);
           mediaBox.appendChild(thumbBtn);
-
-          const dlBtn = document.createElement('button');
-          dlBtn.type = 'button';
-          dlBtn.textContent = 'Download Screenshot';
-          dlBtn.onclick = async () => {
-            dlBtn.disabled = true;
-            try {
-              await downloadAdminScreenshot(item, resolvedUrl);
-            } catch (err) {
-              boardError.textContent = err instanceof Error ? err.message : 'Download failed.';
-              boardError.hidden = false;
-            } finally {
-              dlBtn.disabled = false;
-            }
-          };
-          actions.appendChild(dlBtn);
           card.append(topWrap, mediaBox, actions);
         } else {
-          card.append(topWrap, actions);
+          const noShot = document.createElement('div');
+          noShot.className = 'no-shot';
+          noShot.textContent = 'No Screenshot URL attached';
+          card.append(topWrap, noShot, actions);
         }
 
-        const verifyBtn = document.createElement('button');
-        verifyBtn.type = 'button';
-        verifyBtn.textContent = 'Mark Verified';
-        verifyBtn.onclick = async () => {
-          await updateRegistrationStatus(item.id, 'verified');
-          await loadBoard();
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'primary';
+        confirmBtn.textContent = 'Confirm';
+        confirmBtn.onclick = async () => {
+          confirmBtn.disabled = true;
+          try {
+            await updateAdminRegistrationStatus(adminToken, item.registrationId, 'Confirmed');
+            await loadBoard();
+          } catch (err) {
+            boardError.textContent = err instanceof Error ? err.message : 'Update failed.';
+            boardError.hidden = false;
+            confirmBtn.disabled = false;
+          }
+        };
+
+        const pendingBtn = document.createElement('button');
+        pendingBtn.type = 'button';
+        pendingBtn.textContent = 'Pending';
+        pendingBtn.onclick = async () => {
+          pendingBtn.disabled = true;
+          try {
+            await updateAdminRegistrationStatus(
+              adminToken,
+              item.registrationId,
+              'Pending Verification'
+            );
+            await loadBoard();
+          } catch (err) {
+            boardError.textContent = err instanceof Error ? err.message : 'Update failed.';
+            boardError.hidden = false;
+            pendingBtn.disabled = false;
+          }
         };
 
         const rejectBtn = document.createElement('button');
         rejectBtn.type = 'button';
         rejectBtn.textContent = 'Reject';
         rejectBtn.onclick = async () => {
-          await updateRegistrationStatus(item.id, 'rejected');
-          await loadBoard();
+          rejectBtn.disabled = true;
+          try {
+            await updateAdminRegistrationStatus(adminToken, item.registrationId, 'Rejected');
+            await loadBoard();
+          } catch (err) {
+            boardError.textContent = err instanceof Error ? err.message : 'Update failed.';
+            boardError.hidden = false;
+            rejectBtn.disabled = false;
+          }
         };
 
-        actions.append(verifyBtn, rejectBtn);
+        actions.append(confirmBtn, pendingBtn, rejectBtn);
         cardsGrid.appendChild(card);
       }
+    }
+
+    async function loadPaymentSettings() {
+      try {
+        const res = await fetchPublicPaymentConfig();
+        const cfg = res.config || {};
+        upiIdInput.value = cfg.upiId || '';
+        qrUrlInput.value = cfg.qrImageUrl || '';
+      } catch {}
     }
 
     async function loadBoard() {
       boardError.hidden = true;
       try {
-        const items = await fetchOrganizerRegistrations();
-        await renderRegistrations(items);
-      } catch {
+        const items = await fetchAdminRegistrations(adminToken);
+        renderRegistrations(items);
+      } catch (err) {
         cardsGrid.replaceChildren();
         statusLine.textContent = '0 squad registrations';
-        boardError.textContent = 'Access denied. Sign in with the authorized admin Google account.';
+        boardError.textContent = err instanceof Error ? err.message : 'Failed to load registrations.';
         boardError.hidden = false;
       }
     }
 
-    watchOrganizerAuth(async (user) => {
-      if (!user) {
-        authCard.hidden = false;
-        boardCard.hidden = true;
-        return;
-      }
-      authCard.hidden = true;
-      boardCard.hidden = false;
-      await loadBoard();
-    });
-
-    q('#googleSignInBtn').onclick = async () => {
+    async function initAuthScreen() {
       authError.hidden = true;
       try {
-        await signInOrganizer();
+        const status = await getAdminAuthStatus();
+        if (status.configured) {
+          authHeading.textContent = 'Sign in to manage registrations';
+          loginForm.hidden = false;
+          bootstrapForm.hidden = true;
+        } else {
+          authHeading.textContent = 'First-run Admin Setup';
+          bootstrapForm.hidden = false;
+          loginForm.hidden = true;
+        }
+      } catch {
+        loginForm.hidden = false;
+        bootstrapForm.hidden = true;
+      }
+    }
+
+    function enterBoard(token) {
+      adminToken = token;
+      authCard.hidden = true;
+      boardCard.hidden = false;
+      loadPaymentSettings();
+      loadBoard();
+    }
+
+    bootstrapForm.onsubmit = async (e) => {
+      e.preventDefault();
+      authError.hidden = true;
+      try {
+        const res = await bootstrapAdminPasscode(q('#bootstrapPasscode').value);
+        q('#bootstrapPasscode').value = '';
+        enterBoard(res.token);
       } catch (err) {
-        authError.textContent = err instanceof Error ? err.message : 'Google Sign-In failed.';
+        authError.textContent = err instanceof Error ? err.message : 'Setup failed.';
         authError.hidden = false;
       }
     };
 
-    q('#signOutBtn').onclick = () => signOutOrganizer();
+    loginForm.onsubmit = async (e) => {
+      e.preventDefault();
+      authError.hidden = true;
+      try {
+        const res = await loginAdmin(q('#loginPasscode').value);
+        q('#loginPasscode').value = '';
+        enterBoard(res.token);
+      } catch (err) {
+        authError.textContent = err instanceof Error ? err.message : 'Sign-in failed.';
+        authError.hidden = false;
+      }
+    };
+
+    q('#toggleSettingsBtn').onclick = () => {
+      settingsPanel.hidden = !settingsPanel.hidden;
+    };
+
+    settingsForm.onsubmit = async (e) => {
+      e.preventDefault();
+      settingsError.hidden = true;
+      settingsOk.hidden = true;
+      const check = validatePaymentConfigInput({
+        upiId: upiIdInput.value,
+        qrImageUrl: qrUrlInput.value,
+      });
+      if (!check.valid) {
+        settingsError.textContent = check.error;
+        settingsError.hidden = false;
+        return;
+      }
+
+      const payload = { ...check.data };
+      const qrFile = qrFileInput.files && qrFileInput.files[0];
+      if (qrFile) {
+        const fCheck = validateScreenshotFile(qrFile);
+        if (!fCheck.valid) {
+          settingsError.textContent = fCheck.error;
+          settingsError.hidden = false;
+          return;
+        }
+        payload.qrImageBase64 = await readFileAsBase64(qrFile);
+        payload.qrImageMimeType = fCheck.mimeType;
+        payload.qrImageFileName = qrFile.name;
+      }
+
+      const btn = q('#saveSettingsBtn');
+      btn.disabled = true;
+      try {
+        const res = await updateAdminPaymentConfig(adminToken, payload);
+        if (res.config) {
+          upiIdInput.value = res.config.upiId || '';
+          qrUrlInput.value = res.config.qrImageUrl || '';
+        }
+        qrFileInput.value = '';
+        settingsOk.textContent = 'Payment settings updated in Google Sheets!';
+        settingsOk.hidden = false;
+      } catch (err) {
+        settingsError.textContent = err instanceof Error ? err.message : 'Could not save settings.';
+        settingsError.hidden = false;
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
     q('#refreshBtn').onclick = () => loadBoard();
+    q('#signOutBtn').onclick = async () => {
+      await logoutAdmin(adminToken);
+      adminToken = '';
+      boardCard.hidden = true;
+      authCard.hidden = false;
+      await initAuthScreen();
+    };
+
+    initAuthScreen();
   </script>
 </body>
 </html>

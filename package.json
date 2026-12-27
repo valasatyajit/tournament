@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check src/registration-helpers.js",
-    "lint": "node --check server.js && node --check src/registration-helpers.js && npx eslint firestore.rules storage.rules"
+    "build": "node --check server.js && node --check src/registration-helpers.js && node --check src/sheets-proxy.js && node --check src/sheets-api.js",
+    "lint": "node --check server.js && node --check src/registration-helpers.js && node --check src/sheets-proxy.js && node --check src/sheets-api.js && node --check cloudflare-worker/worker.js"
   },
   "dependencies": {
     "express": "^5.3.0"

@@ -2,72 +2,74 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizePhone,
+  normalizeDuplicateKey,
   formatPlayerName,
   validateSquadDetails,
+  validateTransactionId,
   validateScreenshotFile,
-  buildStoragePath,
-  buildStorageCanonicalUrl,
-  buildRegistrationPayload,
+  validateBase64ScreenshotPayload,
+  buildSheetRegistrationPayload,
+  validatePaymentConfigInput,
   generateRegistrationId,
   getDownloadFilename,
   buildWhatsAppPaymentUrl,
   ORGANIZER_WHATSAPP_NUMBER,
   MAX_SCREENSHOT_BYTES,
   ENTRY_FEE,
+  INITIAL_PAYMENT_STATUS,
 } from './registration-helpers.js';
+import {
+  validateAppsScriptUrl,
+  createAdminSessionManager,
+  createSheetsGateway,
+} from './sheets-proxy.js';
 
-test('normalizes Indian mobile numbers cleanly', () => {
+const SAMPLE_SCREENSHOT_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+test('normalizes Indian mobile numbers and duplicate keys cleanly', () => {
   assert.equal(normalizePhone('9876543210'), '9876543210');
   assert.equal(normalizePhone('+91 98765-43210'), '9876543210');
   assert.equal(normalizePhone('09876543210'), '9876543210');
+  assert.equal(normalizeDuplicateKey('  Alpha   Lions  '), 'alpha lions');
 });
 
-test('formats and validates player names cleanly', () => {
-  assert.equal(formatPlayerName('  aarav   patel  '), 'Aarav Patel');
-  assert.equal(formatPlayerName('Soul_Mortal7'), 'Soul_Mortal7');
-  assert.equal(formatPlayerName('   '), '');
-});
-
-test('validates squad details with 4 formatted player names, 2 numbers, and squad name (no substitute)', () => {
-  const res = validateSquadDetails({
-    squadName: 'Alpha Lions',
-    player1Name: '  aarav patel ',
-    player1Number: '9876543210',
+test('formats and validates squad details with Team Name, 4 Players, and 2 Mobile Numbers (no substitute or separate captain)', () => {
+  const validSquad = validateSquadDetails({
+    teamName: '  Alpha   Lions ',
+    mobileNumber: '+91 9876543210',
+    mobileNumber2: '9123456789',
+    player1Name: 'aarav patel',
     player2Name: 'Rohan_OP',
-    player2Number: '9123456789',
-    player3Name: 'Kabir',
+    player3Name: 'kabir joshi',
     player4Name: 'Vikram',
   });
-  assert.equal(res.valid, true);
-  assert.equal(res.data.squadName, 'Alpha Lions');
-  assert.equal(res.data.player1Name, 'Aarav Patel');
-  assert.equal(res.data.player2Name, 'Rohan_OP');
-  assert.equal('substituteName' in res.data, false);
+  assert.equal(validSquad.valid, true);
+  assert.equal(validSquad.data.teamName, 'Alpha Lions');
+  assert.equal(validSquad.data.captainName, 'Aarav Patel');
+  assert.equal(validSquad.data.mobileNumber, '9876543210');
+  assert.equal(validSquad.data.mobileNumber2, '9123456789');
+  assert.equal(validSquad.data.player1Name, 'Aarav Patel');
+  assert.equal(validSquad.data.player2Name, 'Rohan_OP');
+  assert.equal(validSquad.data.player3Name, 'Kabir Joshi');
+  assert.equal(validSquad.data.player4Name, 'Vikram');
+  assert.equal('substituteName' in validSquad.data, false);
 
-  const invalidNumberName = validateSquadDetails({
-    squadName: 'Alpha Lions',
-    player1Name: '12345',
-    player1Number: '9876543210',
-    player2Name: 'Rohan',
-    player2Number: '9123456789',
-    player3Name: 'Kabir',
-    player4Name: 'Vikram',
-  });
-  assert.equal(invalidNumberName.valid, false);
-
-  const missingP4 = validateSquadDetails({
-    squadName: 'Alpha Lions',
+  const missingMobile2 = validateSquadDetails({
+    teamName: 'Apex Squad',
+    mobileNumber: '9123456789',
+    mobileNumber2: '12345',
     player1Name: 'Aarav',
-    player1Number: '9876543210',
     player2Name: 'Rohan',
-    player2Number: '9123456789',
     player3Name: 'Kabir',
-    player4Name: 'A',
+    player4Name: 'Vikram',
   });
-  assert.equal(missingP4.valid, false);
+  assert.equal(missingMobile2.valid, false);
 });
 
-test('validates screenshot file type and max 5MB size', () => {
+test('validates Transaction ID and screenshot uploads', () => {
+  assert.equal(validateTransactionId('UTR412987654321').valid, true);
+  assert.equal(validateTransactionId('123').valid, false);
+
   assert.equal(
     validateScreenshotFile({ name: 'pay.png', type: 'image/png', size: 120_000 }).valid,
     true
@@ -80,111 +82,230 @@ test('validates screenshot file type and max 5MB size', () => {
     validateScreenshotFile({ name: 'huge.jpg', type: 'image/jpeg', size: MAX_SCREENSHOT_BYTES + 1 }).valid,
     false
   );
+
+  const b64 = validateBase64ScreenshotPayload({
+    screenshotBase64: SAMPLE_SCREENSHOT_BASE64,
+    screenshotMimeType: 'image/png',
+    screenshotFileName: 'receipt.png',
+  });
+  assert.equal(b64.valid, true);
+  assert.equal(b64.mimeType, 'image/png');
+});
+
+test('builds complete Google Sheets registration payload starting as Pending Verification', () => {
+  const regId = generateRegistrationId(1700000000000, 'AB12');
+  const res = buildSheetRegistrationPayload({
+    registrationId: regId,
+    submittedAt: '2027-01-01T10:00:00.000Z',
+    squadInput: {
+      teamName: 'Alpha Lions',
+      mobileNumber: '9876543210',
+      mobileNumber2: '9123456789',
+      player1Name: 'Aarav Patel',
+      player2Name: 'Rohan_OP',
+      player3Name: 'Kabir Joshi',
+      player4Name: 'Dev Mehta',
+    },
+    transactionId: 'UTR9988776655',
+    screenshot: {
+      screenshotBase64: SAMPLE_SCREENSHOT_BASE64,
+      screenshotMimeType: 'image/png',
+      screenshotFileName: 'receipt.png',
+    },
+  });
+
+  assert.equal(res.ok, true);
+  assert.equal(res.payload.entryFee, ENTRY_FEE);
+  assert.equal(res.payload.paymentStatus, INITIAL_PAYMENT_STATUS);
+  assert.equal(res.payload.mobileNumber2, '9123456789');
+  assert.equal(res.payload.transactionId, 'UTR9988776655');
+});
+
+test('validates Apps Script URL SSRF allowlist and admin payment settings', () => {
   assert.equal(
-    validateScreenshotFile({ name: 'empty.jpg', type: 'image/jpeg', size: 0 }).valid,
+    validateAppsScriptUrl('https://script.google.com/macros/s/AKfycbTest/exec').valid,
+    true
+  );
+  assert.equal(
+    validateAppsScriptUrl('https://lion-proxy.example.workers.dev/').valid,
+    true
+  );
+  assert.equal(
+    validateAppsScriptUrl('http://169.254.169.254/latest/meta-data').valid,
+    false
+  );
+  assert.equal(validateAppsScriptUrl('').configured, false);
+
+  assert.equal(
+    validatePaymentConfigInput({
+      upiId: 'lionesports@okaxis',
+      qrImageUrl: 'https://drive.google.com/thumbnail?id=123',
+    }).valid,
+    true
+  );
+  assert.equal(
+    validatePaymentConfigInput({ upiId: 'invalid-upi', qrImageUrl: '' }).valid,
     false
   );
 });
 
-test('builds deterministic Firebase Storage path and canonical URL', () => {
-  const storagePath = buildStoragePath('reg_1700000000_abc', 'receipt.PNG', 'image/png');
-  assert.equal(storagePath, 'payment-screenshots/reg_1700000000_abc/screenshot.png');
+test('admin session manager supports first-run bootstrap and scrypt login', () => {
+  const mgr = createAdminSessionManager({ envPasscode: '' });
+  assert.equal(mgr.getAuthStatus().configured, false);
 
-  const url = buildStorageCanonicalUrl('main-inn-p4flp.firebasestorage.app', storagePath);
-  assert.equal(
-    url,
-    'https://firebasestorage.googleapis.com/v0/b/main-inn-p4flp.firebasestorage.app/o/payment-screenshots%2Freg_1700000000_abc%2Fscreenshot.png?alt=media'
-  );
+  assert.equal(mgr.bootstrap('short').ok, false);
+  const boot = mgr.bootstrap('LionAdmin2027!');
+  assert.equal(boot.ok, true);
+  assert.ok(mgr.verifyToken(`Bearer ${boot.token}`));
+  assert.equal(mgr.bootstrap('AnotherPass123').ok, false);
+
+  assert.equal(mgr.login('wrongpass').ok, false);
+  const loginOk = mgr.login('LionAdmin2027!');
+  assert.equal(loginOk.ok, true);
+  assert.ok(mgr.verifyToken(`Bearer ${loginOk.token}`));
 });
 
-test('builds unified Firestore registration payload with Storage fields and user metadata', () => {
-  const regId = 'reg_1700000000_abc123';
-  const storagePath = buildStoragePath(regId, 'pay.webp', 'image/webp');
-  const screenshotUrl = buildStorageCanonicalUrl('main-inn-p4flp.firebasestorage.app', storagePath);
+test('sheets gateway forwards registration, enforces duplicate protection, and relays admin updates', async () => {
+  const storedRows = [];
+  const mockFetch = async (_url, init) => {
+    if (!init || init.method === 'GET') {
+      return new Response(
+        JSON.stringify({ ok: true, config: { upiId: 'lion@upi', qrImageUrl: '' } }),
+        { status: 200 }
+      );
+    }
+    const body = JSON.parse(init.body);
+    if (body.action === 'register') {
+      assert.match(body.mobile, /^[6-9][0-9]{9}$/);
+      assert.equal(body.mobileNumber, body.mobile);
+      assert.match(body.mobile2, /^[6-9][0-9]{9}$/);
+      assert.equal(typeof body.player1, 'string');
+      assert.equal(typeof body.player2, 'string');
+      assert.equal(typeof body.player3, 'string');
+      assert.equal(typeof body.player4, 'string');
+      assert.equal(typeof body.substitute, 'string');
+      assert.equal(typeof body.screenshotUrl, 'string');
+      if (body.teamName === 'Trigger SuccessFalse') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: 'Simulated custom Code.gs error',
+          }),
+          { status: 200 }
+        );
+      }
+      const dup = storedRows.find(
+        (r) =>
+          normalizeDuplicateKey(r.teamName) === normalizeDuplicateKey(body.teamName)
+      );
+      if (dup) {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            code: 'DUPLICATE_TEAM',
+            error: 'This team name is already registered for the tournament.',
+          }),
+          { status: 200 }
+        );
+      }
+      storedRows.push(body);
+      return new Response(
+        JSON.stringify({
+          success: true,
+          registrationId: body.registrationId,
+          submittedAt: body.submittedAt,
+          paymentStatus: 'Pending Verification',
+          screenshotUrl: 'https://drive.google.com/thumbnail?id=mock123&sz=w1600',
+        }),
+        { status: 200 }
+      );
+    }
+    if (body.action === 'updateStatus') {
+      const row = storedRows.find((r) => r.registrationId === body.registrationId);
+      if (!row) {
+        return new Response(JSON.stringify({ ok: false, error: 'Not found' }), {
+          status: 200,
+        });
+      }
+      row.paymentStatus = body.paymentStatus;
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          registrationId: row.registrationId,
+          paymentStatus: row.paymentStatus,
+        }),
+        { status: 200 }
+      );
+    }
+    return new Response(JSON.stringify({ ok: true, registrations: storedRows }), {
+      status: 200,
+    });
+  };
 
-  const result = buildRegistrationPayload({
-    registrationId: regId,
-    squadInput: {
-      squadName: 'Alpha Lions',
-      player1Name: 'Aarav',
-      player1Number: '9876543210',
-      player2Name: 'Rohan',
-      player2Number: '9123456789',
-      player3Name: 'Kabir',
-      player4Name: 'Vikram',
-    },
-    screenshotUrl,
-    storagePath,
-    createdAtValue: 'SERVER_TIMESTAMP',
+  const gw = createSheetsGateway({
+    appsScriptUrl: 'https://script.google.com/macros/s/AKfycbMock/exec',
+    appsScriptSecret: 'test-secret',
+    fetchImpl: mockFetch,
   });
 
-  assert.equal(result.ok, true);
-  assert.equal(result.payload.registrationId, regId);
-  assert.equal(result.payload.userName, 'Aarav');
-  assert.equal(result.payload.mobileNumber, '9876543210');
-  assert.equal(result.payload.screenshotUrl, screenshotUrl);
-  assert.equal(result.payload.storagePath, storagePath);
-  assert.equal(result.payload.entryFee, ENTRY_FEE);
-  assert.equal(result.payload.status, 'submitted');
-});
+  const cfg = await gw.getPaymentConfig();
+  assert.equal(cfg.config.upiId, 'lion@upi');
 
-test('builds direct Firestore registration payload without screenshot or substitute fields', () => {
-  const regId = 'reg_1700000000_xyz789';
-  const result = buildRegistrationPayload({
-    registrationId: regId,
-    squadInput: {
-      squadName: 'Apex Lions',
-      player1Name: 'Aarav',
-      player1Number: '9876543210',
-      player2Name: 'Rohan',
-      player2Number: '9123456789',
-      player3Name: 'Kabir',
-      player4Name: 'Vikram',
-    },
-    createdAtValue: 'SERVER_TIMESTAMP',
+  const basePayload = {
+    teamName: 'Alpha Lions',
+    mobileNumber: '9876543210',
+    mobileNumber2: '9123456789',
+    player1Name: 'Aarav Patel',
+    player2Name: 'Rohan_OP',
+    player3Name: 'Kabir Joshi',
+    player4Name: 'Dev Mehta',
+    transactionId: 'UTR11223344',
+    screenshotBase64: SAMPLE_SCREENSHOT_BASE64,
+    screenshotMimeType: 'image/png',
+    screenshotFileName: 'pay.png',
+  };
+
+  const first = await gw.registerSquad(basePayload);
+  assert.equal(first.ok, true);
+  assert.equal(first.data.paymentStatus, 'Pending Verification');
+  assert.match(first.data.registrationId, /^LION-/);
+
+  const dup = await gw.registerSquad({
+    ...basePayload,
+    teamName: 'alpha lions',
+    transactionId: 'UTR99999999',
   });
+  assert.equal(dup.ok, false);
+  assert.equal(dup.status, 409);
 
-  assert.equal(result.ok, true);
-  assert.equal(result.payload.registrationId, regId);
-  assert.equal(result.payload.userName, 'Aarav');
-  assert.equal(result.payload.mobileNumber, '9876543210');
-  assert.equal('screenshotUrl' in result.payload, false);
-  assert.equal('storagePath' in result.payload, false);
-  assert.equal('substituteName' in result.payload, false);
-  assert.equal(result.payload.entryFee, ENTRY_FEE);
-  assert.equal(result.payload.status, 'submitted');
-});
-
-test('generates valid registration IDs and safe download filenames', () => {
-  const id = generateRegistrationId(1700000000000, 'abc123');
-  assert.equal(id, 'reg_1700000000000_abc123');
-  assert.match(id, /^[a-zA-Z0-9_-]+$/);
-
-  assert.equal(
-    getDownloadFilename(id, 'payment-screenshots/reg_1700000000000_abc123/screenshot.webp', 'Alpha Lions!'),
-    'Alpha-Lions-reg_1700000000000_abc123.webp'
+  const confirm = await gw.updateRegistrationStatus(
+    first.data.registrationId,
+    'Confirmed'
   );
+  assert.equal(confirm.ok, true);
+  assert.equal(storedRows[0].paymentStatus, 'Confirmed');
 });
 
-test('builds WhatsApp payment URL with squad details, entry fee, and registration ID', () => {
+test('builds WhatsApp payment URL and safe download filename', () => {
   const url = buildWhatsAppPaymentUrl(
     {
-      squadName: 'Alpha Lions',
+      teamName: 'Alpha Lions',
+      mobileNumber: '9876543210',
+      mobileNumber2: '9123456789',
       player1Name: 'Aarav Patel',
-      player1Number: '9876543210',
       player2Name: 'Rohan_OP',
-      player2Number: '9123456789',
       player3Name: 'Kabir Joshi',
       player4Name: 'Dev Mehta',
     },
-    { registrationId: 'reg_1700000000_wa1' }
+    { registrationId: 'LION-123-AB', transactionId: 'UTR555666' }
   );
   assert.ok(url.startsWith(`https://wa.me/${ORGANIZER_WHATSAPP_NUMBER}?text=`));
   const decoded = decodeURIComponent(url.split('?text=')[1]);
-  assert.match(decoded, /Registration ID: reg_1700000000_wa1/);
-  assert.match(decoded, /Squad Name: Alpha Lions/);
-  assert.match(decoded, /Entry Fee: ₹1,000/);
-  assert.match(decoded, /Prize Pool: ₹30,000/);
-  assert.match(decoded, /Aarav Patel \(IGL: 9876543210\)/);
-  assert.match(decoded, /Dev Mehta/);
+  assert.match(decoded, /Registration ID: LION-123-AB/);
+  assert.match(decoded, /Team Name: Alpha Lions/);
+  assert.match(decoded, /9876543210 \/ 9123456789/);
+  assert.equal(
+    getDownloadFilename('LION-123-AB', 'https://drive.google.com/file.webp', 'Alpha Lions!'),
+    'Alpha-Lions-LION-123-AB.webp'
+  );
 });
