@@ -1,0 +1,12 @@
+node_modules
+.git
+.env
+.env.*
+.playwright-cli
+.aistudio
+uploads
+server.js
+src/*.test.js
+src/sheets-proxy.js
+google-apps-script
+public/assets/aistudio

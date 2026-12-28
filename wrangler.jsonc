@@ -1,0 +1,13 @@
+{
+  "name": "bgmi-tournament",
+  "main": "cloudflare-worker/worker.js",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/organizer", "/admin"]
+  },
+  "vars": {
+    "APPS_SCRIPT_URL": "https://script.google.com/macros/s/AKfycbxUxmT7S96NhVQQb2xPXlFw7mWXBPOfn5wok44MRRVWClJSUGo-pknQ3qiBI_nRsS2z4g/exec"
+  }
+}

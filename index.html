@@ -31,7 +31,7 @@ import {
 } from '/src/registration-helpers.js';
 import {
   fetchPublicPaymentConfig,
-  readFileAsBase64,
+  prepareScreenshotForUpload,
   submitSquadRegistration,
 } from '/src/sheets-api.js';
 
@@ -274,13 +274,13 @@ paymentForm.onsubmit=async e=>{
   submitBtn.innerHTML='<span class=spinner aria-hidden=true></span> Saving to Google Sheets...';
 
   try{
-    const screenshotBase64=await readFileAsBase64(file);
+    const preparedShot=await prepareScreenshotForUpload(file);
     const saved=await submitSquadRegistration({
       ...currentSquad,
       transactionId:txCheck.value,
-      screenshotBase64,
-      screenshotMimeType:shotCheck.mimeType,
-      screenshotFileName:file.name,
+      screenshotBase64:preparedShot.base64,
+      screenshotMimeType:preparedShot.mimeType,
+      screenshotFileName:preparedShot.fileName,
     });
     regIdText.textContent=`Registration ID: ${saved.registrationId} — Team "${currentSquad.teamName}" is registered. Keep this ID for check-in.`;
     const waUrl=buildWhatsAppPaymentUrl(currentSquad,{

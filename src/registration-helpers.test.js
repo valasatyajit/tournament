@@ -23,6 +23,12 @@ import {
   createAdminSessionManager,
   createSheetsGateway,
 } from './sheets-proxy.js';
+import {
+  API_CONFIG,
+  fetchPublicPaymentConfig,
+  submitSquadRegistration,
+} from './sheets-api.js';
+import worker from '../cloudflare-worker/worker.js';
 
 const SAMPLE_SCREENSHOT_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
@@ -308,4 +314,90 @@ test('builds WhatsApp payment URL and safe download filename', () => {
     getDownloadFilename('LION-123-AB', 'https://drive.google.com/file.webp', 'Alpha Lions!'),
     'Alpha-Lions-LION-123-AB.webp'
   );
+});
+
+test('sheets-api falls back cleanly on 404 static hosting and handles Cloudflare Worker proxy', async () => {
+  const calls = [];
+  const static404Fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method || 'GET', headers: init.headers || {}, body: init.body });
+    if (String(url).startsWith('/api/')) {
+      return new Response('Not Found', { status: 404 });
+    }
+    if (String(url).includes('action=paymentConfig')) {
+      return new Response(JSON.stringify({ ok: true, config: { upiId: 'lion@ok', qrImageUrl: '' } }), { status: 200 });
+    }
+    const parsed = JSON.parse(init.body);
+    assert.equal(parsed.action, 'register');
+    assert.match(parsed.mobile, /^[6-9][0-9]{9}$/);
+    assert.equal(parsed.mobile2, '9123456789');
+    return new Response(
+      JSON.stringify({
+        success: true,
+        registrationId: parsed.registrationId,
+        paymentStatus: 'Pending Verification',
+      }),
+      { status: 200 }
+    );
+  };
+
+  const cfg = await fetchPublicPaymentConfig(static404Fetch);
+  assert.equal(cfg.config.upiId, 'lion@ok');
+
+  const reg = await submitSquadRegistration(
+    {
+      teamName: 'Workers Squad',
+      mobileNumber: '+91 9876543210',
+      mobileNumber2: '9123456789',
+      player1Name: 'Aarav Patel',
+      player2Name: 'Rohan Shah',
+      player3Name: 'Kabir Joshi',
+      player4Name: 'Dev Mehta',
+      transactionId: 'UTR123456789',
+      screenshotBase64: SAMPLE_SCREENSHOT_BASE64,
+      screenshotMimeType: 'image/png',
+      screenshotFileName: 'pay.png',
+    },
+    static404Fetch
+  );
+  assert.equal(reg.ok, true);
+  assert.equal(calls.at(-1).url, API_CONFIG.appsScriptUrl);
+  assert.equal(calls.at(-1).headers['Content-Type'], 'text/plain;charset=utf-8');
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url).includes('script.google.com')) {
+      const body = JSON.parse(init.body);
+      assert.equal(body.mobile, '9876543210');
+      assert.equal(body.mobile2, '9123456789');
+      return new Response(
+        JSON.stringify({ success: true, registrationId: body.registrationId }),
+        { status: 200 }
+      );
+    }
+    return new Response('Not found', { status: 404 });
+  };
+  try {
+    const workerRes = await worker.fetch(
+      new Request('https://bgmi-tournament.example.workers.dev/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          teamName: 'Worker Test',
+          mobileNumber: '9876543210',
+          mobileNumber2: '9123456789',
+          player1Name: 'Aarav',
+          player2Name: 'Rohan',
+          player3Name: 'Kabir',
+          player4Name: 'Dev',
+          transactionId: 'UTR111222333',
+        }),
+      }),
+      { APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbMock/exec' }
+    );
+    assert.equal(workerRes.status, 201);
+    const workerJson = await workerRes.json();
+    assert.equal(workerJson.ok, true);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
