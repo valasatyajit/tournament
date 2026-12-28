@@ -1,6 +1,6 @@
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 export const ENTRY_FEE = 1000;
-export const ORGANIZER_WHATSAPP_NUMBER = '919213488440';
+export const ORGANIZER_WHATSAPP_NUMBER = '918200009193';
 export const PRIZE_POOL = 30000;
 export const INITIAL_PAYMENT_STATUS = 'Pending Verification';
 export const ALLOWED_PAYMENT_STATUSES = [
@@ -16,7 +16,7 @@ const ALLOWED_IMAGE_TYPES = new Map([
   ['image/webp', 'webp'],
 ]);
 
-export const PLAYER_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9 ._-]{1,39}$/;
+export const PLAYER_NAME_PATTERN = /^[^\r\n]{2,40}$/;
 export const TRANSACTION_ID_PATTERN = /^[A-Za-z0-9._-]{6,64}$/;
 export const UPI_ID_PATTERN = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z0-9]{2,64}$/;
 
@@ -76,10 +76,10 @@ export function validateSquadDetails(input) {
   ];
 
   for (const [label, value] of requiredPlayers) {
-    if (!PLAYER_NAME_PATTERN.test(value)) {
+    if (!value || !PLAYER_NAME_PATTERN.test(value)) {
       return {
         valid: false,
-        error: `${label} name must be 2 to 40 characters, start with a letter, and use letters, numbers, spaces, ., _, or -.`,
+        error: `${label} name must be 2 to 40 characters (letters, numbers, spaces, and symbols allowed).`,
       };
     }
   }

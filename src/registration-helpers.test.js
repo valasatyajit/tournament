@@ -70,6 +70,22 @@ test('formats and validates squad details with Team Name, 4 Players, and 2 Mobil
     player4Name: 'Vikram',
   });
   assert.equal(missingMobile2.valid, false);
+
+  const symbolAndNumberSquad = validateSquadDetails({
+    teamName: '★99_LIONS|OP★',
+    mobileNumber: '9876543210',
+    mobileNumber2: '9123456789',
+    player1Name: '4AM_Jonny',
+    player2Name: '★OP|Rohan★',
+    player3Name: '么God#99',
+    player4Name: '[IND]777',
+  });
+  assert.equal(symbolAndNumberSquad.valid, true);
+  assert.equal(symbolAndNumberSquad.data.teamName, '★99_LIONS|OP★');
+  assert.equal(symbolAndNumberSquad.data.player1Name, '4AM_Jonny');
+  assert.equal(symbolAndNumberSquad.data.player2Name, '★OP|Rohan★');
+  assert.equal(symbolAndNumberSquad.data.player3Name, '么God#99');
+  assert.equal(symbolAndNumberSquad.data.player4Name, '[IND]777');
 });
 
 test('validates Transaction ID and screenshot uploads', () => {
@@ -305,6 +321,7 @@ test('builds WhatsApp payment URL and safe download filename', () => {
     },
     { registrationId: 'LION-123-AB', transactionId: 'UTR555666' }
   );
+  assert.equal(ORGANIZER_WHATSAPP_NUMBER, '918200009193');
   assert.ok(url.startsWith(`https://wa.me/${ORGANIZER_WHATSAPP_NUMBER}?text=`));
   const decoded = decodeURIComponent(url.split('?text=')[1]);
   assert.match(decoded, /Registration ID: LION-123-AB/);
